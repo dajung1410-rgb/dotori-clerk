@@ -21,6 +21,16 @@ const HATS = [
   { id: "crown", e: "👑", cost: 12 },
 ];
 
+const SAVE_KEY = "dotori-clerk-save";
+const loadSave = () => {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+};
+
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const shuffle = (arr) => {
@@ -79,11 +89,12 @@ function makeProblem(level) {
 
 export default function DotoriClerk() {
   const [screen, setScreen] = useState("home"); // home | play | shop
-  const [acorns, setAcorns] = useState(0);
-  const [level, setLevel] = useState(1);
-  const [levelProg, setLevelProg] = useState(0); // 3번 맞히면 레벨업
-  const [owned, setOwned] = useState({});
-  const [hat, setHat] = useState(null);
+  const [save] = useState(loadSave);
+  const [acorns, setAcorns] = useState(save.acorns ?? 0);
+  const [level, setLevel] = useState(save.level ?? 1);
+  const [levelProg, setLevelProg] = useState(save.levelProg ?? 0); // 3번 맞히면 레벨업
+  const [owned, setOwned] = useState(save.owned ?? {});
+  const [hat, setHat] = useState(save.hat ?? null);
 
   const [prob, setProb] = useState(null);
   const [stage, setStage] = useState("work"); // work | quiz | done
@@ -104,6 +115,11 @@ export default function DotoriClerk() {
   const [hopping, setHopping] = useState(false);
   const [levelUpFx, setLevelUpFx] = useState(false);
   const toastTimer = useRef(null);
+
+  const persist = (patch = {}) => {
+    const data = { acorns, level, levelProg, owned, hat, ...patch };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { /* 무시 */ }
+  };
 
   const showToast = (text) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -174,6 +190,7 @@ export default function DotoriClerk() {
     }
     if (nl === 5 && np > 3) np = 3; // 최고 레벨에서 진행도 고정
     setLevel(nl); setLevelProg(np);
+    persist({ acorns: newAcorns, level: nl, levelProg: np });
     setStage("done");
     setTimeout(() => newProblem(nl), levelUpFx ? 1700 : 1100);
   };
@@ -235,11 +252,12 @@ export default function DotoriClerk() {
 
   // ── 상점 ──
   const buyHat = (h) => {
-    if (owned[h.id]) { const nh = hat === h.id ? null : h.id; setHat(nh); return; }
+    if (owned[h.id]) { const nh = hat === h.id ? null : h.id; setHat(nh); persist({ hat: nh }); return; }
     if (acorns < h.cost) return;
     const na = acorns - h.cost;
     const no = { ...owned, [h.id]: true };
     setAcorns(na); setOwned(no); setHat(h.id);
+    persist({ acorns: na, owned: no, hat: h.id });
     showToast("🛍️ 샀다!");
   };
 
